@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/Akin-Genc0/tfpretty/internal/terraform"
 )
 
@@ -33,19 +35,49 @@ func countChanges(plan terraform.Plan) CountChange {
 	return counts
 }
 
-func renderChangeSummary(counts CountChange) string {
-	return fmt.Sprintf(
-		"%s  %s  %s  %s",
-		createStyle.Render(fmt.Sprintf("+  %d create", counts.CountCreate)),
-		updateStyle.Render(fmt.Sprintf("~  %d update", counts.CountUpdate)),
-		deleteStyle.Render(fmt.Sprintf("-  %d delete", counts.CountDelete)),
-		replaceStyle.Render(fmt.Sprintf("+/-  %d replace", counts.CountReplace)),
+func renderMetric(label string, value int, accent string, icon string) string {
+	style := lipgloss.NewStyle().Foreground(lipgloss.Color(accent)).Bold(true)
+	if accent == "#B0B0B0" || accent == "#9C9C9C" {
+		style = lipgloss.NewStyle().Foreground(lipgloss.Color(accent)).Bold(true)
+	}
+
+	return fmt.Sprintf("%s %s %s",
+		style.Render(icon),
+		style.Render(strings.ToUpper(label)),
+		style.Render(fmt.Sprintf("%d", value)),
 	)
 }
 
-func listResources(plan terraform.Plan, cursor int) string {
-	output := "ACTION  NAME                             TYPE\n"
-	output += "───────────────────────────────────────────────────────────────\n"
+func renderChangeSummary(counts CountChange) string {
+	total := counts.CountCreate + counts.CountUpdate + counts.CountDelete + counts.CountReplace
+	panel := lipgloss.NewStyle().
+		Border(lipgloss.NormalBorder()).
+		BorderForeground(lipgloss.Color("#3C3C3C")).
+		Padding(0, 1).
+		MarginBottom(0)
+
+	content := fmt.Sprintf(
+		"%s %s %s %s %s",
+		renderMetric("Creates", counts.CountCreate, "#78C850", "＋"),
+		renderMetric("Updates", counts.CountUpdate, "#6BA8FF", "↻"),
+		renderMetric("Deletes", counts.CountDelete, "#EF6A67", "−"),
+		renderMetric("Replaces", counts.CountReplace, "#AA7CFF", "⇄"),
+		renderMetric("Total", total, "#A0A0A0", ""),
+	)
+
+	return panel.Render(content)
+}
+
+func listResources(resources []terraform.ResourceChange, cursor int) string {
+	var b strings.Builder
+	b.WriteString(sectionStyle.Render("Resources"))
+	b.WriteString("\n")
+	b.WriteString("ACTION  NAME                             TYPE\n")
+	b.WriteString("───────────────────────────────────────────────────────────────\n")
+	if len(resources) == 0 {
+		b.WriteString("No resources match your search.\n")
+		return resourcePanelStyle.Render(b.String())
+	}
 
 	const visibleResources = 6
 	start := 0
@@ -54,38 +86,55 @@ func listResources(plan terraform.Plan, cursor int) string {
 	}
 
 	end := start + visibleResources
-	if end > len(plan.ResourceChanges) {
-		end = len(plan.ResourceChanges)
+	if end > len(resources) {
+		end = len(resources)
 	}
 
 	if start > 0 {
-		output += fmt.Sprintf("... %d more above\n", start)
+		b.WriteString(fmt.Sprintf("... %d more above\n", start))
 	}
 
 	for index := start; index < end; index++ {
-		resource := plan.ResourceChanges[index]
+		resource := resources[index]
 		row := fmt.Sprintf("%-3s     %-32s %s", renderActionSymbol(resource.Action), resource.Name, resource.Type)
 
 		if index == cursor {
-			output += selectedStyle.Render(row) + "\n"
+			b.WriteString(selectedStyle.Render(row))
 		} else {
-			output += row + "\n"
+			b.WriteString(row)
 		}
+		b.WriteString("\n")
 	}
 
-	if end < len(plan.ResourceChanges) {
-		output += fmt.Sprintf("... %d more below\n", len(plan.ResourceChanges)-end)
+	if end < len(resources) {
+		b.WriteString(fmt.Sprintf("... %d more below\n", len(resources)-end))
 	}
 
-	return output
+	return resourcePanelStyle.Render(b.String())
+}
+
+func renderSearch(m Model) string {
+	query := m.SearchQuery
+	if m.Searching {
+		query += "_"
+	}
+
+	return fmt.Sprintf("Search: %s", query)
 }
 
 func renderPlanScreen(m Model) tea.View {
+	header := dashboardHeaderStyle.Render("Terraform Plan Dashboard")
+	footer := "↑↓ navigate       / search       enter details       ? help       q quit"
+	if m.Searching {
+		footer = "type to search       enter apply       esc clear       ctrl+c quit"
+	}
 	content := fmt.Sprintf(
-		"%s\n\n%s\n%s",
+		"%s\n%s\n%s\n%s\n%s",
+		header,
 		renderChangeSummary(countChanges(m.Plan)),
-		listResources(m.Plan, m.Cursor),
-		renderFooter(),
+		renderSearch(m),
+		listResources(m.filteredResources(), m.Cursor),
+		renderFooter(footer),
 	)
 
 	return tea.NewView(content)
