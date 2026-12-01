@@ -17,7 +17,10 @@ func rawResource(resource terraform.ResourceChange) string {
 }
 
 func renderDiffScreen(m Model) tea.View {
-	resource := m.Plan.ResourceChanges[m.Cursor]
+	resource, ok := m.selectedResource()
+	if !ok {
+		return tea.NewView("No resource selected.")
+	}
 
 	content := fmt.Sprintf(
 		"%s\n%s\n%s\n\n%s\n%s",

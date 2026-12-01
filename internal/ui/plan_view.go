@@ -48,6 +48,10 @@ func listResources(plan terraform.Plan, cursor int) string {
 	output += "───────────────────────────────────────────────────────────────\n"
 
 	const visibleResources = 6
+	if len(plan.ResourceChanges) == 0 {
+		return output + "No resources match your search.\n"
+	}
+
 	start := 0
 	if cursor >= visibleResources {
 		start = cursor - visibleResources + 1
@@ -80,13 +84,30 @@ func listResources(plan terraform.Plan, cursor int) string {
 	return output
 }
 
-func renderPlanScreen(m Model) tea.View {
-	content := fmt.Sprintf(
-		"%s\n\n%s\n%s",
-		renderChangeSummary(countChanges(m.Plan)),
-		listResources(m.Plan, m.Cursor),
-		renderFooter(),
-	)
+func renderSearch(m Model) string {
+	query := m.SearchQuery
+	if m.Searching {
+		query += "_"
+	}
 
+	return fmt.Sprintf("Search: %s", query)
+}
+
+func renderPlanScreen(m Model) tea.View {
+	filteredPlan := m.Plan
+	filteredPlan.ResourceChanges = m.filteredResources()
+	footer := "up/down navigate       / search       enter details       ? help       q quit"
+	if m.Searching {
+		footer = "type to search       enter apply       esc clear       ctrl+c quit"
+	}
+
+	content := fmt.Sprintf(
+		"%s\n%s\n%s\n%s",
+		renderSearch(m),
+		renderChangeSummary(countChanges(m.Plan)),
+		listResources(filteredPlan, m.Cursor),
+		renderFooter(footer),
+
+	)
 	return tea.NewView(content)
 }
