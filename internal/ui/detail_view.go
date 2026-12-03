@@ -51,7 +51,10 @@ func formatChange(attribute string, before, after any) string {
 }
 
 func renderDetailScreen(m Model) tea.View {
-	resource := m.Plan.ResourceChanges[m.Cursor]
+	resource, ok := m.selectedResource()
+	if !ok {
+		return tea.NewView("No resource selected.")
+	}
 
 	header := fmt.Sprintf(
 		"%s  %s\n%s  %s\n",

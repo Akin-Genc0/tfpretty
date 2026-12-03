@@ -3,6 +3,13 @@
 A clearer, colorised way to read Terraform plans in your terminal.
 
 
+
+
+
+
+
+
+
 <p>
 	<a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.27-00ADD8?logo=go&logoColor=white" alt="Go 1.27"></a>
 	<a href="https://developer.hashicorp.com/terraform"><img src="https://img.shields.io/badge/terraform-1.16+-7B42BC?logo=terraform&logoColor=white" alt="Terraform 1.16+"></a>
