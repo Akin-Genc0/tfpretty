@@ -90,24 +90,36 @@ func renderSearch(m Model) string {
 		query += "_"
 	}
 
-	return fmt.Sprintf("Search: %s", query)
+	status := ""
+	if query != "" {
+		status = fmt.Sprintf("Search: %s", query)
+	}
+	if m.ActionFilter != "" {
+		if status != "" {
+			status += "    "
+		}
+		status += "Filter: " + string(m.ActionFilter)
+	}
+	if status != "" {
+		status += "\n"
+	}
+	return status
 }
 
 func renderPlanScreen(m Model) tea.View {
 	filteredPlan := m.Plan
 	filteredPlan.ResourceChanges = m.filteredResources()
-	footer := "up/down navigate       / search       enter details       ? help       q quit"
+	footer := "↑↓ navigate       / search       f filter       enter details       ? help       q quit"
 	if m.Searching {
 		footer = "type to search       enter apply       esc clear       ctrl+c quit"
 	}
 
 	content := fmt.Sprintf(
-		"%s\n%s\n%s\n%s",
-		renderSearch(m),
+		"%s\n\n%s%s\n%s",
 		renderChangeSummary(countChanges(m.Plan)),
+		renderSearch(m),
 		listResources(filteredPlan, m.Cursor),
 		renderFooter(footer),
-
 	)
 	return tea.NewView(content)
 }

@@ -17,11 +17,13 @@ const (
 )
 
 type Model struct {
-	Plan        terraform.Plan
-	Cursor      int
-	Screen      Screen
-	SearchQuery string
-	Searching   bool
+	Plan           terraform.Plan
+	Cursor         int
+	Screen         Screen
+	PreviousScreen Screen
+	SearchQuery    string
+	ActionFilter   terraform.Action
+	Searching      bool
 }
 
 func (m Model) Init() tea.Cmd {
@@ -33,9 +35,12 @@ func (m Model) filteredResources() []terraform.ResourceChange {
 	resources := make([]terraform.ResourceChange, 0, len(m.Plan.ResourceChanges))
 
 	for _, resource := range m.Plan.ResourceChanges {
-		if query == "" || strings.Contains(strings.ToLower(resource.Name), query) ||
+		matchesQuery := query == "" || strings.Contains(strings.ToLower(resource.Name), query) ||
 			strings.Contains(strings.ToLower(resource.Type), query) ||
-			strings.Contains(strings.ToLower(resource.Address), query) {
+			strings.Contains(strings.ToLower(resource.Address), query) ||
+			strings.Contains(strings.ToLower(resource.ModuleAddress), query) ||
+			strings.Contains(strings.ToLower(resource.ProviderName), query)
+		if matchesQuery && (m.ActionFilter == "" || resource.Action == m.ActionFilter) {
 			resources = append(resources, resource)
 		}
 	}
@@ -95,6 +100,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 
+		case "f":
+			if m.Screen == PlanScreen {
+				m.ActionFilter = nextActionFilter(m.ActionFilter)
+				m.Cursor = 0
+			}
+			return m, nil
+
 		case "up":
 			if m.Screen == DetailScreen {
 				return m, nil
@@ -112,16 +124,26 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 		case "esc":
-			m.Screen = PlanScreen
+			if m.Screen == Help || m.Screen == Diff {
+				m.Screen = m.PreviousScreen
+			} else {
+				m.Screen = PlanScreen
+			}
 			return m, tea.ClearScreen
 
 		case "?":
-			m.Screen = Help
-			return m, tea.ClearScreen
+			if m.Screen != Help {
+				m.PreviousScreen = m.Screen
+				m.Screen = Help
+				return m, tea.ClearScreen
+			}
 
 		case "r":
-			m.Screen = Diff
-			return m, tea.ClearScreen
+			if m.Screen == DetailScreen {
+				m.PreviousScreen = m.Screen
+				m.Screen = Diff
+				return m, tea.ClearScreen
+			}
 
 		case "enter":
 			if m.Screen == PlanScreen {
@@ -135,4 +157,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
+}
+
+func nextActionFilter(filter terraform.Action) terraform.Action {
+	switch filter {
+	case "":
+		return terraform.ActionCreate
+	case terraform.ActionCreate:
+		return terraform.ActionUpdate
+	case terraform.ActionUpdate:
+		return terraform.ActionDelete
+	case terraform.ActionDelete:
+		return terraform.ActionReplace
+	default:
+		return ""
+	}
 }
