@@ -31,8 +31,9 @@ focused interactive terminal UI.
 ## What it does
 
 - Summarizes creates, updates, deletes, and replacements at a glance
-- Lets you inspect a resource's changed attributes
-- Shows the complete raw Terraform resource when you need more detail
+- Lets you inspect only a resource's changed attributes, with stable ordering
+- Redacts Terraform values marked sensitive, including in the raw view
+- Opens saved binary plans and JSON plan artifacts from CI
 - Uses color-coded actions and adapts to the terminal width
 - Includes built-in help and keyboard navigation
 
@@ -73,6 +74,21 @@ tfpretty plan
 `tfpretty plan` runs `terraform plan`, creates a temporary plan file, reads it
 with `terraform show -json`, and opens the interactive viewer.
 
+Pass Terraform plan options directly when needed. `tfpretty` manages the output
+file, so do not pass Terraform's `-out` option.
+
+```powershell
+tfpretty plan -var="environment=staging" -target=aws_instance.web
+```
+
+Open a previously created binary plan or Terraform JSON plan artifact without
+running Terraform again:
+
+```powershell
+tfpretty show .\tfplan
+tfpretty show .\plan.json
+```
+
 ![tfpretty detail screen](docs/images/detail-screen.png)
 
 ## Controls
@@ -80,10 +96,12 @@ with `terraform show -json`, and opens the interactive viewer.
 | Key | Action |
 | --- | --- |
 | `↑` / `↓` | Move between resources |
+| `/` | Search by address, type, module, or provider |
+| `f` | Cycle create, update, delete, replace, and all-action filters |
 | `enter` | Open resource details |
-| `r` | View the raw Terraform resource |
+| `r` | View the raw Terraform resource from resource details |
 | `?` | Open help |
-| `esc` | Return to the plan |
+| `esc` | Return to the previous screen |
 | `q` | Quit |
 
 ![tfpretty raw resource screen](docs/images/raw-screen.png)
