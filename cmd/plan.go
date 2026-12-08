@@ -26,13 +26,21 @@ func spin(stop <-chan struct{}) {
 }
 
 var planCmd = &cobra.Command{
-	Use:   "plan",
-	Short: "Display a formatted Terraform plan",
-	Long:  "Runs Terraform plan and displays a clearer, formatted result.",
+	Use:                "plan [terraform plan options]",
+	Short:              "Display a formatted Terraform plan",
+	Long:               "Runs Terraform plan and displays a clearer, formatted result. Arguments are passed to terraform plan.",
+	DisableFlagParsing: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+			return cmd.Help()
+		}
+		if err := terraform.ValidatePlanArgs(args); err != nil {
+			return err
+		}
+
 		stop := make(chan struct{})
 		go spin(stop)
-		output, err := terraform.RunPlan()
+		output, err := terraform.RunPlan(args...)
 		close(stop)
 		if err != nil {
 			return err
@@ -43,17 +51,40 @@ var planCmd = &cobra.Command{
 			return err
 		}
 
-		program := tea.NewProgram(ui.Model{
-			Plan:   plan,
-			Screen: ui.PlanScreen,
-			Cursor: 0,
-		})
-
-		_, err = program.Run()
-		return err
+		return displayPlan(plan)
 	},
+}
+
+var showCmd = &cobra.Command{
+	Use:   "show <plan-file|plan.json>",
+	Short: "Open a saved Terraform plan or JSON plan",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		output, err := terraform.ReadPlan(args[0])
+		if err != nil {
+			return err
+		}
+
+		plan, err := terraform.ParsePlan(output)
+		if err != nil {
+			return err
+		}
+
+		return displayPlan(plan)
+	},
+}
+
+func displayPlan(plan terraform.Plan) error {
+	program := tea.NewProgram(ui.Model{
+		Plan:   plan,
+		Screen: ui.PlanScreen,
+	})
+
+	_, err := program.Run()
+	return err
 }
 
 func init() {
 	rootCmd.AddCommand(planCmd)
+	rootCmd.AddCommand(showCmd)
 }
