@@ -18,9 +18,11 @@ func TestParsePlan(t *testing.T) {
 			},
 			{
 				"address": "google_cloud_run_v2_service.api",
+				"module_address": "module.services",
+				"provider_name": "registry.terraform.io/hashicorp/google",
 				"type": "google_cloud_run_v2_service",
 				"name": "api",
-				"change": {"actions": ["update"], "before": {"memory": "512Mi"}, "after": {"memory": "1Gi"}}
+				"change": {"actions": ["update"], "before": {"memory": "512Mi", "token": "old"}, "after": {"memory": "1Gi", "token": "new"}, "before_sensitive": {"token": true}, "after_sensitive": {"token": true}, "after_unknown": {"endpoint": true}}
 			},
 			{
 				"address": "google_secret_manager_secret.api_key",
@@ -53,6 +55,12 @@ func TestParsePlan(t *testing.T) {
 
 	if got := plan.ResourceChanges[1].Change.After["memory"]; got != "1Gi" {
 		t.Errorf("updated memory = %v, want 1Gi", got)
+	}
+	if got := plan.ResourceChanges[1].ModuleAddress; got != "module.services" {
+		t.Errorf("module address = %q, want module.services", got)
+	}
+	if got := plan.ResourceChanges[1].Change.AfterSensitive["token"]; got != true {
+		t.Errorf("after sensitive token = %v, want true", got)
 	}
 }
 
